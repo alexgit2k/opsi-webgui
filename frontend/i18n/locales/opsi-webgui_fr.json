@@ -591,6 +591,7 @@
     "localboot": "Produits localboot",
     "locked": "Produits verrouillés",
     "lockedNone": "Aucun produit verrouillé",
+    "name": "Nom du produit",
     "netboot": "Produits netboot",
     "none": "Aucun produit",
     "notApplied": "- non appliqué -",
