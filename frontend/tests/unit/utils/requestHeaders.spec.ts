@@ -51,6 +51,13 @@ describe('mergeRequestHeaders', () => {
     expect(Object.keys(result).some((k) => k.toLowerCase() === 'x-opsi-session-lifetime')).toBe(false)
   })
 
+  it('preserves the binary content type for package uploads', () => {
+    const existing = { 'content-type': 'application/octet-stream' }
+    const result = mergeRequestHeaders(existing, '/opsidata/products/import', 1800, false)
+    const headers = new Headers(result)
+    expect(headers.get('content-type')).toBe('application/octet-stream')
+  })
+
   it('omits Content-Type for FormData bodies', () => {
     const result = mergeRequestHeaders({}, '/opsidata/clients', 1800, true)
     expect(result['Content-Type']).toBeUndefined()

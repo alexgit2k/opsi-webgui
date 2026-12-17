@@ -27,6 +27,7 @@ const userConfigState = reactive({
     user: string
     configuration: {
       read_only: boolean
+      product_package_import?: boolean
       server_write_access: boolean
       terminal_forbidden: boolean
       depot_access: boolean

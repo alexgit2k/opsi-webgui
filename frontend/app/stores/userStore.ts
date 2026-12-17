@@ -32,6 +32,7 @@ export const useUserStore = defineStore('user', {
     errorLoggedOutShown: false,
     globalError: undefined as string | undefined,
     readOnly: false,
+    productPackageImport: false,
     serverWriteAccess: true,
     terminalForbidden: false,
     depotAccessRestricted: false,
@@ -74,12 +75,14 @@ export const useUserStore = defineStore('user', {
       useMessageBusStore().disconnect()
       useDeploymentStore().$reset()
       this.username = ''
+      this.productPackageImport = false
       this.usernameUpdated = null
       this.sessionEndTime = ''
       this.errorLoggedOutShown = false
     },
     setUserConfiguration(cfg: {
       read_only?: boolean
+      product_package_import?: boolean
       server_write_access?: boolean
       terminal_forbidden?: boolean
       depot_access?: boolean
@@ -89,6 +92,7 @@ export const useUserStore = defineStore('user', {
       health?: { counts: Record<string, number>; worst_case: string }
     }) {
       this.readOnly = cfg.read_only ?? false
+      this.productPackageImport = cfg.product_package_import ?? false
       this.serverWriteAccess = cfg.server_write_access ?? true
       this.terminalForbidden = cfg.terminal_forbidden ?? false
       this.depotAccessRestricted = cfg.depot_access ?? false

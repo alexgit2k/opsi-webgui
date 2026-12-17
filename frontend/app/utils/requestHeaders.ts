@@ -62,7 +62,7 @@ export function mergeRequestHeaders(
     merged[SESSION_LIFETIME_HEADER] = String(sessionExpiry)
   }
   merged['Accept'] = 'application/json, text/plain, */*'
-  if (!isFormData) {
+  if (!isFormData && !Object.keys(merged).some((key) => key.toLowerCase() === 'content-type')) {
     merged['Content-Type'] = 'application/json'
   }
   return merged

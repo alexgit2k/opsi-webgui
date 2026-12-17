@@ -16,6 +16,9 @@
     :product-type="activeType === 'netboot' ? 'NetbootProduct' : 'LocalbootProduct'"
     :initial-product-id="initialProductId"
   >
+    <template #product-import="{ refresh }">
+      <ProductsPackageImport v-if="userStore.productPackageImport" @installed="refresh()" />
+    </template>
     <template #tabs>
       <CoreAppTabsNav v-model="activeType" :tabs="productTypes" />
     </template>
@@ -23,6 +26,10 @@
 </template>
 
 <script setup lang="ts">
+  import { useUserStore } from '~/stores/userStore'
+
+  const userStore = useUserStore()
+
   definePageMeta({ layout: 'default' })
 
   const { t: $t } = useI18n()
