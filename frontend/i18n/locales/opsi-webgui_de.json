@@ -584,6 +584,15 @@
       "success": "Paket auf {depot} installiert.",
       "invalidFile": "Wähle eine .opsi-Datei mit Inhalt aus."
     },
+    "packageRemove": {
+      "title": "Paket vom Depot entfernen",
+      "installedOnClient": "Das Produkt ist noch auf mindestens einem Client installiert. Deinstalliere es zuerst auf den Clients.",
+      "depot": "Zieldepot",
+      "selectDepot": "Depot auswählen",
+      "confirm": "Möchtest du {product} vom Depot {depot} entfernen?",
+      "remove": "Paket entfernen",
+      "success": "Paket von {depot} entfernt."
+    },
     "advancedFilters": {
       "hasFailedActionResult": "Mit fehlgeschlagenem Aktionsergebnis",
       "scopeHelp": "Erweiterte Filter gelten zusätzlich zu den ausgewählten Depots.\nSind Clients ausgewählt, gelten die Filter nur für diese; sonst für alle Clients der ausgewählten Depots.",

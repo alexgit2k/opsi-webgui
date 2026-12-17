@@ -91,15 +91,15 @@ def can_import_product_packages() -> bool:
 	)
 
 
-def check_import_depot(depot_id: str) -> None:
+def check_package_depot(depot_id: str) -> None:
 	if not can_import_product_packages():
-		raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Package installation requires server write access.")
+		raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Package management requires server write access.")
 	if depot_id not in get_depots(get_username()):
 		raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Depot unavailable.")
 
 
 def install_product_package(package: Path, depot_id: str) -> None:
-	check_import_depot(depot_id)
+	check_package_depot(depot_id)
 	try:
 		if depot_id == get_configserver_id():
 			backend.depot_installPackage(str(package))
@@ -136,7 +136,7 @@ def install_product_package(package: Path, depot_id: str) -> None:
 
 @api_router.post("/api/opsidata/products/import", status_code=status.HTTP_204_NO_CONTENT)
 async def import_product_package(request: Request, depot_id: str, filename: str) -> Response:
-	await run_in_threadpool(check_import_depot, depot_id)
+	await run_in_threadpool(check_package_depot, depot_id)
 	if request.headers.get("content-type") != "application/octet-stream":
 		raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Expected an OPSI package upload.")
 	if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+~\-]{0,244}\.opsi", filename, flags=re.IGNORECASE):
@@ -150,6 +150,49 @@ async def import_product_package(request: Request, depot_id: str, filename: str)
 			if not stream.tell():
 				raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The package is empty.")
 		await run_in_threadpool(install_product_package, package, depot_id)
+	return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+def has_installed_clients(product_id: str) -> bool:
+	with mysql.session() as session:
+		installed = session.execute(
+			text("SELECT 1 FROM PRODUCT_ON_CLIENT WHERE productId = :product_id AND installationStatus = 'installed' LIMIT 1"),
+			{"product_id": product_id},
+		).fetchone()
+	return installed is not None
+
+
+@api_router.delete("/api/opsidata/products/package", status_code=status.HTTP_204_NO_CONTENT)
+def remove_product_package(product_id: str, depot_id: str) -> Response:
+	check_package_depot(depot_id)
+	if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,127}", product_id):
+		raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid product ID.")
+	if not backend.productOnDepot_getIdents(productId=product_id, depotId=depot_id):
+		raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Product is not available on the selected depot.")
+	if has_installed_clients(product_id):
+		raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="This product is still installed on at least one client.")
+
+	try:
+		if depot_id == get_configserver_id():
+			backend.depot_uninstallPackage(product_id, force=False)
+		else:
+			run(
+				["opsi-package-manager", "--depots", depot_id, "--remove", product_id],
+				stdin=DEVNULL,
+				check=True,
+				timeout=3600,
+			)
+	except TimeoutExpired as err:
+		raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="Package removal timed out. Check the target depot.") from err
+	except Exception as err:
+		logger.error("Removing package %s from %s failed: %s", product_id, depot_id, err)
+		raise HTTPException(
+			status_code=status.HTTP_502_BAD_GATEWAY,
+			detail="Package removal failed. See the opsiconfd log on the target depot for details.",
+		) from err
+	finally:
+		depot_get_product_version.cache_clear()
+
 	return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
@@ -311,6 +354,7 @@ class Product(BaseModel):  # pylint: disable=too-few-public-methods
 	lastAction: str | None = None
 	actionSequence: int | Literal["mixed"] | None = None
 	actionSequenceDetails: list[int] | None = None
+	packageRemovalAllowed: bool | None = None
 
 
 @api_router.get("/api/opsidata/products", response_model=list[Product])
@@ -330,6 +374,7 @@ def products(  # pylint: disable=too-many-locals, too-many-branches, too-many-st
 	hasPendingActionRequest: bool | None = None,
 	unused: bool | None = None,
 	includeActionSequence: bool = False,
+	includePackageRemoval: bool = False,
 ) -> RESTResponse:
 	"""
 	Get products from selected depots and clients.
@@ -364,6 +409,7 @@ def products(  # pylint: disable=too-many-locals, too-many-branches, too-many-st
 			logger.warning("No products found for user '%s'.", username)
 			return RESTResponse(data=[], total=0)
 
+	can_remove_packages = includePackageRemoval and can_import_product_packages()
 	include_action_sequence = includeActionSequence or "actionSequence" in (commons.get("sortBy") or [])
 	action_sequences: dict[str, dict[str, int]] = {}
 	sequence_values: dict[str, int] = {}
@@ -658,6 +704,13 @@ def products(  # pylint: disable=too-many-locals, too-many-branches, too-many-st
 			)
 		else:
 			query = order_by(query, commons)
+		if can_remove_packages:
+			query = query.add_columns(
+				text(
+					"NOT EXISTS (SELECT 1 FROM PRODUCT_ON_CLIENT AS installed "
+					"WHERE installed.productId = pod.productId AND installed.installationStatus = 'installed') AS packageRemovalAllowed"
+				)
+			)
 		# Keep pagination stable when multiple products have identical sort values.
 		query = query.order_by(text("pod.productId ASC"))
 		# logger.debug(query)
@@ -719,6 +772,8 @@ def products(  # pylint: disable=too-many-locals, too-many-branches, too-many-st
 			product["depot_version_diff"] = bool(product.get("depot_version_diff", False))
 			product["client_version_outdated"] = bool(product.get("client_version_outdated", False))
 			product["not_on_all_depots"] = bool(product.get("not_on_all_depots", False))
+			if can_remove_packages:
+				product["packageRemovalAllowed"] = bool(product["packageRemovalAllowed"])
 			if not include_action_sequence:
 				product.pop("actionSequence", None)
 			elif product["actionSequence"] == mixed_action_sequence:

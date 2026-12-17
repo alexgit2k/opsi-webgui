@@ -584,6 +584,15 @@
       "success": "Paquet installé sur {depot}.",
       "invalidFile": "Sélectionnez un fichier .opsi non vide."
     },
+    "packageRemove": {
+      "title": "Retirer le paquet du dépôt",
+      "installedOnClient": "Ce produit est encore installé sur au moins un client. Désinstallez-le d'abord sur les clients concernés.",
+      "depot": "Dépôt cible",
+      "selectDepot": "Sélectionner un dépôt",
+      "confirm": "Retirer {product} du dépôt {depot} ?",
+      "remove": "Retirer le paquet",
+      "success": "Paquet retiré de {depot}."
+    },
     "advancedFilters": {
       "hasFailedActionResult": "Avec résultat d'action en échec",
       "scopeHelp": "Les filtres avancés s'appliquent également aux dépôts sélectionnés.\nSi des clients sont sélectionnés, les filtres ne s'appliquent qu'à ceux-ci ; sinon, ils s'appliquent à tous les clients des dépôts sélectionnés.",

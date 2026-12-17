@@ -150,6 +150,7 @@ export interface ProductRow {
   actions?: string[]
   selectedServers?: string[]
   selectedDepots?: string[]
+  packageRemovalAllowed?: boolean
   selectedClients?: string[] | null
   clientVersions?: string[] | null
   depotVersions?: string[]

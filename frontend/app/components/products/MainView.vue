@@ -10,6 +10,12 @@
   ProductsMainView - Product table with configuration panel and depot selection.
 -->
 <template>
+  <ProductsPackageRemove
+    v-if="packageToRemove"
+    :product="packageToRemove"
+    @close="packageToRemove = null"
+    @removed="handlePackageRemoved"
+  />
   <CoreAppNavigationGuardModal v-model="showLeaveWarning" @cancel="cancelLeave" @confirm="confirmLeave" />
 
   <LayoutsPageLayout
@@ -365,20 +371,44 @@
       </template>
 
       <template #row-actions="{ row }">
-        <CoreAppButton
-          :icon="icons.config"
-          variant="ghost"
-          :color="showConfigPanel && configProduct?.productId === (row as ProductRow).productId ? 'primary' : 'neutral'"
-          :class="
-            showConfigPanel && configProduct?.productId === (row as ProductRow).productId
-              ? 'bg-(--color-primary-soft-bg)! text-(--color-primary-soft-text)!'
-              : ''
-          "
-          :aria-expanded="showConfigPanel && configProduct?.productId === (row as ProductRow).productId"
-          size="xs"
-          :title="$t('config.title')"
-          @click.stop="openProductConfig(row as ProductRow)"
-        />
+        <div class="flex w-full items-center justify-start">
+          <CoreAppButton
+            :icon="icons.config"
+            variant="ghost"
+            :color="showConfigPanel && configProduct?.productId === (row as ProductRow).productId ? 'primary' : 'neutral'"
+            :class="
+              showConfigPanel && configProduct?.productId === (row as ProductRow).productId
+                ? 'bg-(--color-primary-soft-bg)! text-(--color-primary-soft-text)!'
+                : ''
+            "
+            :aria-expanded="showConfigPanel && configProduct?.productId === (row as ProductRow).productId"
+            size="xs"
+            :title="$t('config.title')"
+            @click.stop="openProductConfig(row as ProductRow)"
+          />
+          <CoreAppButton
+            v-if="userStore.productPackageImport && (row as ProductRow).packageRemovalAllowed && (row as ProductRow).selectedDepots?.length"
+            :icon="icons.delete"
+            variant="ghost"
+            color="error"
+            size="xs"
+            :title="$t('products.packageRemove.title')"
+            :aria-label="$t('products.packageRemove.title')"
+            @click.stop="packageToRemove = row as ProductRow"
+          />
+          <CoreAppTooltip
+            v-else-if="
+              userStore.productPackageImport &&
+              (row as ProductRow).packageRemovalAllowed === false &&
+              (row as ProductRow).selectedDepots?.length
+            "
+            :text="$t('products.packageRemove.installedOnClient')"
+          >
+            <span class="inline-flex cursor-not-allowed" tabindex="0" :aria-label="$t('products.packageRemove.installedOnClient')">
+              <CoreAppButton :icon="icons.delete" variant="ghost" color="neutral" size="xs" class="pointer-events-none" disabled />
+            </span>
+          </CoreAppTooltip>
+        </div>
       </template>
     </CoreAppDataTable>
 
@@ -443,6 +473,7 @@
   import { useSelectionStore } from '~/stores/selectionStore'
   import { useMessageBusStore } from '~/stores/messageBusStore'
   import { useUiStore } from '~/stores/uiStore'
+  import { useUserStore } from '~/stores/userStore'
   import { useDataTableFilterStore } from '~/stores/dataTableFilterStore'
   import { storeToRefs } from 'pinia'
   import { formatApiErrorMessage, normalizeProcessActionResult } from '~/composables/useApiHelpers'
@@ -462,6 +493,8 @@
   const { getProducts, getServerIds, setClientProductActions, processActionRequests } = useApiHelpers()
   const { productIcons: cachedProductIcons, fetchProductIcons, productLabel } = useCachedData()
   const selectionStore = useSelectionStore()
+  const userStore = useUserStore()
+  const packageToRemove = ref<ProductRow | null>(null)
   const messageBusStore = useMessageBusStore()
   const uiStore = useUiStore()
   const dataTableFilterStore = useDataTableFilterStore()
@@ -886,6 +919,12 @@
       return channel.replace(/^event:/, '')
     }
     return msgType
+  }
+
+  function handlePackageRemoved(depot: string) {
+    packageToRemove.value = null
+    actionStatus.value = { type: 'success', title: $t('products.packageRemove.success', { depot }), message: '' }
+    void fetchProducts()
   }
 
   function openProductConfig(product: ProductRow) {
@@ -1325,6 +1364,7 @@
         type: props.productType,
         selectedDepots: selectionStore.selectedServersParam,
       }
+      if (userStore.productPackageImport) p.includePackageRemoval = true
       if (tableSettings.value.isColumnVisible('actionSequence', columns)) p.includeActionSequence = true
       if (selectionStore.selectedClients.length > 0) p.selectedClients = `[${selectionStore.selectedClients.join(',')}]`
       if ((selectionSortActive || effectiveParams?.onlySelected) && selectionStore.selectedProducts.length > 0) {
