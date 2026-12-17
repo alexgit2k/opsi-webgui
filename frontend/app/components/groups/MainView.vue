@@ -393,7 +393,7 @@
                             class="text-sm truncate text-left bg-transparent border-0 p-0 flex-1 cursor-pointer"
                             @click.prevent="toggleCreateMemberSelection(item, $event)"
                           >
-                            {{ item }}
+                            {{ memberLabel(item) }}
                           </button>
                         </div>
                         <CoreAppButton
@@ -513,7 +513,7 @@
                   class="flex-1 min-w-0 truncate text-left text-(--color-text) bg-transparent border-0 p-0 cursor-pointer"
                   @click="toggleNewMemberSelection(member, $event)"
                 >
-                  {{ member }}
+                  {{ memberLabel(member) }}
                 </button>
               </div>
               <div v-if="filteredAvailableMembers.length === 0" class="text-sm text-(--color-text-muted) py-4 text-center">
@@ -652,7 +652,7 @@
                     :name="activeGroupType === 'clients' ? icons.client : icons.product"
                     class="w-4 h-4 text-(--color-text-muted) shrink-0"
                   />
-                  <span class="flex-1 truncate text-(--color-text)">{{ member }}</span>
+                  <span class="flex-1 truncate text-(--color-text)">{{ memberLabel(member) }}</span>
                   <CoreAppButton
                     v-if="selectedGroup && !selectedGroup.isSpecial"
                     :icon="icons.delete"
@@ -775,6 +775,9 @@
     productGroupsLoading,
     fetchClientGroups: cachedFetchClientGroups,
     fetchProductGroups: cachedFetchProductGroups,
+    productLabel,
+    compareProductNames,
+    fetchProductNames,
     fetchGroupChildrenLazy,
     fetchProductGroupChildrenLazy,
   } = useCachedData()
@@ -966,11 +969,19 @@
         : String($t('groups.productsNone')),
   )
 
+  function memberLabel(member: string): string {
+    return activeGroupType.value === 'products' ? productLabel(member) : member
+  }
+
+  function sortMembers(members: string[]): string[] {
+    return activeGroupType.value === 'products' ? [...members].sort(compareProductNames) : members
+  }
+
   const filteredMembers = computed(() => {
-    const members = allMembers.value
+    const members = sortMembers(allMembers.value)
     if (!memberSearchQuery.value.trim()) return members
     const query = memberSearchQuery.value.toLowerCase()
-    return members.filter((m) => m.toLowerCase().includes(query))
+    return members.filter((member) => memberLabel(member).toLowerCase().includes(query))
   })
 
   const displayedMembers = computed(() => filteredMembers.value.slice(0, memberDisplayLimit.value))
@@ -991,9 +1002,9 @@
 
     if (availableMembersSearch.value.trim()) {
       const query = availableMembersSearch.value.toLowerCase()
-      available = available.filter((m) => m.toLowerCase().includes(query))
+      available = available.filter((member) => memberLabel(member).toLowerCase().includes(query))
     }
-    return available
+    return sortMembers(available)
   })
 
   const displayedAvailableMembers = computed(() => filteredAvailableMembers.value.slice(0, availableMemberDisplayLimit.value))
@@ -1012,9 +1023,9 @@
     let available = allAvailable
     if (createMembersSearch.value.trim()) {
       const query = createMembersSearch.value.toLowerCase()
-      available = available.filter((m) => m.toLowerCase().includes(query))
+      available = available.filter((member) => memberLabel(member).toLowerCase().includes(query))
     }
-    return available
+    return sortMembers(available)
   })
   const displayedCreateMembers = computed(() => filteredCreateMembers.value.slice(0, createMemberDisplayLimit.value))
   const hasMoreCreateMembers = computed(() => filteredCreateMembers.value.length > createMemberDisplayLimit.value)
@@ -1395,7 +1406,7 @@
     if (activeGroupType.value === 'clients' && availableClients.value.length === 0) {
       await fetchAvailableClients()
     } else if (activeGroupType.value === 'products' && availableProducts.value.length === 0) {
-      await fetchAvailableProducts()
+      await Promise.all([fetchAvailableProducts(), fetchProductNames()])
     }
   }
 

@@ -151,7 +151,7 @@
                 class="flex items-center justify-between gap-3 px-3 py-2 text-sm hover:bg-(--color-surface-hover)"
               >
                 <div class="min-w-0">
-                  <div class="truncate">{{ product.productId }}</div>
+                  <div class="truncate">{{ productLabel(product.productId) }}</div>
                   <div v-if="product.locations.length > 0" class="truncate text-xs text-(--color-text-muted)">
                     {{ product.locations.join(', ') }}
                   </div>
@@ -451,6 +451,7 @@
   const icons = useIcons()
   const { t: $t } = useI18n()
   const api = useApiHelpers()
+  const { productLabel, compareProductNames, fetchProductNames } = useCachedData()
   const { isReadOnly, hasServerWriteAccess } = useUserPermissions()
 
   const pageMessage = ref<{ type: 'success' | 'error'; message: string } | null>(null)
@@ -544,14 +545,16 @@
   })
 
   const lockedProductEntries = computed<LockedProductEntry[]>(() => {
-    return Object.entries(lockedProducts.value).map(([productId, rawReason]) => {
-      const locations = normalizeStringArray(rawReason)
-      return {
-        productId,
-        locations,
-        reason: locations.length > 0 ? '' : String(rawReason || ''),
-      }
-    })
+    return Object.entries(lockedProducts.value)
+      .sort(([leftId], [rightId]) => compareProductNames(leftId, rightId))
+      .map(([productId, rawReason]) => {
+        const locations = normalizeStringArray(rawReason)
+        return {
+          productId,
+          locations,
+          reason: locations.length > 0 ? '' : String(rawReason || ''),
+        }
+      })
   })
 
   const serverIdOptions = computed(() => [
@@ -605,6 +608,7 @@
       if (err) throw err
       if (data && typeof data === 'object') {
         lockedProducts.value = data as Record<string, unknown>
+        if (Object.keys(lockedProducts.value).length) void fetchProductNames()
       } else {
         lockedProducts.value = {}
       }

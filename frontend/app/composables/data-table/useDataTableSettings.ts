@@ -32,6 +32,7 @@ export interface DataTableColumnDef {
 
 export interface DataTableSettings {
   visibleColumns: string[]
+  productColumnsMigrated?: boolean
   sortColumn: string
   sortDirection: 'asc' | 'desc'
   pageSize: number
@@ -83,7 +84,7 @@ const defaults: Record<string, DataTableSettings> = {
     filterMode: 'all',
   },
   'products-localboot': {
-    visibleColumns: ['productId', 'description', 'version', 'installationStatus', 'actionResult', 'actionProgress', 'actionRequest'],
+    visibleColumns: ['name', 'description', 'version', 'installationStatus', 'actionResult', 'actionProgress', 'actionRequest'],
     sortColumn: 'productId',
     sortDirection: 'asc',
     pageSize: 20,
@@ -91,7 +92,7 @@ const defaults: Record<string, DataTableSettings> = {
     filterMode: 'all',
   },
   'products-netboot': {
-    visibleColumns: ['productId', 'description', 'version', 'actionProgress'],
+    visibleColumns: ['name', 'description', 'version', 'actionProgress'],
     sortColumn: 'productId',
     sortDirection: 'asc',
     pageSize: 20,
@@ -119,6 +120,20 @@ const defaults: Record<string, DataTableSettings> = {
 function getStored(tableId: string): Record<string, DataTableSettings> {
   if (import.meta.server) return {}
   const all = readStorageJSON<Record<string, DataTableSettings>>(STORAGE_KEY, {})
+  if (tableId === 'products-localboot' || tableId === 'products-netboot') {
+    const stored = all[tableId]
+    if (stored && !stored.productColumnsMigrated) {
+      // Both columns used to be mandatory, regardless of the stored column list.
+      const columns = stored.visibleColumns?.length ? stored.visibleColumns : defaults[tableId]!.visibleColumns
+      all[tableId] = {
+        ...stored,
+        visibleColumns: ['name', ...columns.filter((column) => column !== 'name' && column !== 'productId')],
+        productColumnsMigrated: true,
+      }
+      writeStorageJSON(STORAGE_KEY, all)
+    }
+    return all
+  }
   if (tableId !== 'clients') return all
 
   const clientSettings = { ...all.clients }
@@ -185,6 +200,8 @@ export function useDataTableSettings(tableId: string) {
   const storedSettings = { ...stored[tableId] }
   delete (storedSettings as DataTableSettings & { displayMode?: unknown }).displayMode
   const settings = reactive<DataTableSettings>({ ...def, ...storedSettings })
+  const hasExplicitProductColumns = tableId === 'products-localboot' || tableId === 'products-netboot'
+  if (hasExplicitProductColumns) settings.productColumnsMigrated = true
 
   watch(
     () => ({ ...settings }),
@@ -205,7 +222,7 @@ export function useDataTableSettings(tableId: string) {
   function isColumnVisible(key: string, columns: DataTableColumnDef[]): boolean {
     const col = columns.find((c) => c.key === key)
     if (col?.alwaysVisible) return true
-    if (settings.visibleColumns.length === 0) return col?.visible !== false
+    if (!hasExplicitProductColumns && settings.visibleColumns.length === 0) return col?.visible !== false
     return settings.visibleColumns.includes(key)
   }
 

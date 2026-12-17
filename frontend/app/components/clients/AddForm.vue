@@ -279,7 +279,7 @@
   const icons = useIcons()
   const { t: $t } = useI18n()
   const { createClient, getServers, getClientIds, getServersProducts, addClientToGroups, setClientProductActions } = useApiHelpers()
-  const { clientGroupsTree, fetchClientGroups, fetchGroupChildrenLazy } = useCachedData()
+  const { clientGroupsTree, fetchClientGroups, fetchGroupChildrenLazy, productLabel, compareProductNames, fetchProductNames } = useCachedData()
   const selectionStore = useSelectionStore()
   const deploymentStore = useDeploymentStore()
 
@@ -309,7 +309,10 @@
 
   const formErrors = reactive({ clientId: '', domain: '', depotId: '' })
   const depots = ref<Array<{ depotId: string; description: string }>>([])
-  const netbootProductOptions = ref<Array<{ label: string; value: string }>>([])
+  const netbootProductIds = ref<string[]>([])
+  const netbootProductOptions = computed(() =>
+    [...netbootProductIds.value].sort(compareProductNames).map((id) => ({ label: productLabel(id), value: id })),
+  )
   const groupSearch = ref('')
   const expandedGroupIds = ref<Set<string>>(new Set())
   const { locale } = useI18n()
@@ -478,10 +481,8 @@
       if (depot) {
         const res = await getServersProducts([depot])
         if (res.data && Array.isArray(res.data)) {
-          netbootProductOptions.value = res.data.map((item: { productId: string }) => ({
-            label: item.productId,
-            value: item.productId,
-          }))
+          netbootProductIds.value = res.data.map((item) => item.productId)
+          if (netbootProductIds.value.length) void fetchProductNames()
         }
       }
     } catch (e) {}

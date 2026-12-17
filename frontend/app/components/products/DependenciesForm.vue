@@ -29,7 +29,7 @@
               <div class="min-w-0 md:w-2/5">
                 <div class="flex items-center gap-2 flex-wrap">
                   <span class="text-sm font-medium">
-                    {{ dep.requiredProductId }}
+                    {{ productLabel(dep.requiredProductId) }}
                   </span>
                   <CoreAppBadge v-if="dep.requiredVersion" color="neutral" variant="soft" size="xs">
                     {{ dep.requiredVersion }}
@@ -81,13 +81,23 @@
 
   const icons = useIcons()
   const { t: $t } = useI18n()
+  const { productLabel, compareProductNames, fetchProductNames } = useCachedData()
+
+  watch(
+    () => props.dependencies.length > 0,
+    (hasDependencies) => {
+      if (hasDependencies) void fetchProductNames()
+    },
+    { immediate: true },
+  )
 
   const filteredDependencies = computed(() => {
     const q = (props.externalFilter || '').trim().toLowerCase()
-    if (!q) return props.dependencies
-    return props.dependencies.filter(
+    const dependencies = [...props.dependencies].sort((a, b) => compareProductNames(a.requiredProductId, b.requiredProductId))
+    if (!q) return dependencies
+    return dependencies.filter(
       (d) =>
-        d.requiredProductId.toLowerCase().includes(q) ||
+        productLabel(d.requiredProductId).toLowerCase().includes(q) ||
         (d.requirementType || '').toLowerCase().includes(q) ||
         (d.requiredAction || '').toLowerCase().includes(q),
     )
