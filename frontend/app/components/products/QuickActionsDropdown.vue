@@ -212,8 +212,8 @@
                     <td class="px-1.5 py-1 text-sm truncate max-w-40" :title="row.clientId">
                       {{ row.clientId }}
                     </td>
-                    <td class="px-1.5 py-1 text-sm truncate max-w-32" :title="row.product.productId">
-                      {{ row.product.productId }}
+                    <td class="px-1.5 py-1 text-sm truncate max-w-32" :title="productLabel(row.product.productId)">
+                      {{ productLabel(row.product.productId) }}
                     </td>
                     <td class="px-1.5 py-1 text-sm text-(--color-text-muted) whitespace-nowrap">
                       {{
@@ -316,6 +316,7 @@
   const { t: $t } = useI18n()
   const { getInstallationStatuses, getActionResults, bulkProductAction } = useApiHelpers()
   const selectionStore = useSelectionStore()
+  const { productLabel, compareProductNames, fetchProductNames } = useCachedData()
   const { isReadOnly } = useUserPermissions()
 
   const NOT_APPLIED = String($t('products.notApplied'))
@@ -328,7 +329,7 @@
 
   const previewColumns = computed(() => [
     { key: 'clientId', label: String($t('clients.id')), sortable: true },
-    { key: 'productId', label: String($t('products.id')), sortable: true },
+    { key: 'productId', label: String($t('products.name')), sortable: true },
     { key: 'version', label: String($t('common.version')), sortable: true },
     { key: 'actionRequest', label: String($t('actions.request')), sortable: true },
   ])
@@ -447,8 +448,6 @@
     const dir = previewSortDir.value === 'asc' ? 1 : -1
     const valueOf = (r: { clientId: string; product: PreviewProduct }): string => {
       switch (previewSortKey.value) {
-        case 'productId':
-          return r.product.productId
         case 'version':
           return `${r.product.productVersion ?? ''}-${r.product.packageVersion ?? ''}`
         case 'actionRequest':
@@ -461,10 +460,13 @@
       }
     }
     rows.sort((a, b) => {
-      const cmp = valueOf(a).localeCompare(valueOf(b))
+      const cmp =
+        previewSortKey.value === 'productId'
+          ? compareProductNames(a.product.productId, b.product.productId)
+          : valueOf(a).localeCompare(valueOf(b))
       if (cmp !== 0) return cmp * dir
       // stable secondary sort for a predictable order
-      const sec = a.clientId.localeCompare(b.clientId) || a.product.productId.localeCompare(b.product.productId)
+      const sec = a.clientId.localeCompare(b.clientId) || compareProductNames(a.product.productId, b.product.productId)
       return sec
     })
     return rows.slice(0, PREVIEW_RENDER_LIMIT)
@@ -482,6 +484,7 @@
   watch(dialogOpen, async (open) => {
     if (open) {
       resetForm()
+      void fetchProductNames()
       await fetchOptions()
     }
   })

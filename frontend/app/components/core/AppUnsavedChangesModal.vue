@@ -76,8 +76,8 @@
             <CoreAppTable :columns="productChangeColumns" max-height="100%" wrapper-class="h-full min-h-0">
               <tr v-for="change in flatChanges" :key="change.key" class="hover:bg-(--color-surface-hover)">
                 <td class="px-2 py-1 max-w-32 font-medium">
-                  <CoreAppTooltip :text="change.productId" :delay-duration="300">
-                    <span class="block truncate">{{ change.productId }}</span>
+                  <CoreAppTooltip :text="productLabel(change.productId)" :delay-duration="300">
+                    <span class="block truncate">{{ productLabel(change.productId) }}</span>
                   </CoreAppTooltip>
                 </td>
                 <td v-if="mode !== 'actionRequests'" class="px-2 py-1 max-w-28 text-(--color-text-muted)">
@@ -354,10 +354,11 @@
 
   const icons = useIcons()
   const { t: $t } = useI18n()
+  const { productLabel, compareProductNames, fetchProductNames } = useCachedData()
   const open = ref(false)
 
   const productChangeColumns = computed<TableColumn[]>(() => [
-    { key: 'productId', label: String($t('products.id')) },
+    { key: 'productId', label: String($t('products.name')) },
     ...(props.mode === 'actionRequests' ? [] : [{ key: 'property', label: String($t('products.property')) }]),
     { key: 'oldValue', label: String($t('common.oldValue')) },
     { key: 'newValue', label: String($t('common.newValue')) },
@@ -396,6 +397,7 @@
 
   watch(open, (isOpen) => {
     if (isOpen) {
+      if (changedProductIds.value.length) void fetchProductNames()
       onDemandClientIds.value = [...props.clientIds]
       onDemandProductMode.value = changedProductIds.value.length > 0 ? 'changed' : 'all'
       saveResult.value = null
@@ -469,7 +471,7 @@
   /** Flat list of all product changes for table display */
   const flatChanges = computed(() => {
     const items: Array<ChangeItem & { productId: string }> = []
-    for (const group of groupedProductChanges.value) {
+    for (const group of [...groupedProductChanges.value].sort((a, b) => compareProductNames(a.productId, b.productId))) {
       for (const change of group.changes) {
         items.push({ ...change, productId: group.productId })
       }

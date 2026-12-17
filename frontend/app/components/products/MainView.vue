@@ -389,7 +389,7 @@
           class="w-4 h-4 shrink-0 rounded object-contain"
         />
         <CoreAppIcon v-else :name="icons.product" class="w-4 h-4 shrink-0" />
-        {{ configProduct?.productId }}
+        {{ configProduct ? productLabel(configProduct.productId, configProduct.name) : '' }}
       </span>
     </template>
     <template #panel-subtitle>
@@ -458,7 +458,7 @@
   const icons = useIcons()
   const { t: $t } = useI18n()
   const { getProducts, getServerIds, setClientProductActions, processActionRequests } = useApiHelpers()
-  const { productIcons: cachedProductIcons, fetchProductIcons } = useCachedData()
+  const { productIcons: cachedProductIcons, fetchProductIcons, productLabel } = useCachedData()
   const selectionStore = useSelectionStore()
   const messageBusStore = useMessageBusStore()
   const uiStore = useUiStore()

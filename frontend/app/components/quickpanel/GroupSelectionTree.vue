@@ -264,6 +264,9 @@
     productGroupsLoadingGroups,
     fetchClientGroups,
     fetchProductGroups,
+    productLabel,
+    compareProductNames,
+    fetchProductNames,
     fetchGroupChildrenLazy,
     fetchGroupMembersRecursive,
     getCachedGroupMembersRecursive,
@@ -424,14 +427,15 @@
       const childItems = node.children ? flattenNodes(node.children, depth + 1, childQuery, expandedSet) : []
       const memberItems: FlatItem[] = []
       if (node.members) {
-        const members = node.members
+        const members = props.groupType === 'product' ? [...node.members].sort(compareProductNames) : node.members
         const memberDepth = depth + 1
         for (const member of members) {
-          if (!memberMatchesQuery(member, childQuery)) continue
+          const memberLabel = props.groupType === 'product' ? productLabel(member) : member
+          if (!memberMatchesQuery(memberLabel, childQuery)) continue
           memberItems.push({
             key: JSON.stringify([node.id, member]),
             id: member,
-            label: member,
+            label: memberLabel,
             depth: memberDepth,
             isGroup: false,
             memberCount: 0,
@@ -677,6 +681,7 @@
   watch(
     () => props.active,
     (isActive) => {
+      if (isActive && props.groupType === 'product') void fetchProductNames()
       if (isActive && !hasData.value && !loading.value) {
         if (props.groupType === 'client') {
           fetchClientGroups(false, selectionStore.selectedServers)

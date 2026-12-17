@@ -47,6 +47,10 @@ const disabledFeaturesState = reactive({
   fetched: false,
 })
 
+const productNames = ref(new Map<string, string>())
+let productNamesPromise: Promise<void> | null = null
+const productNameCollator = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true })
+
 // Product icons cache
 const productIconsState = reactive({
   data: Object.create(null) as Record<string, ProductIcon[]>,
@@ -218,6 +222,7 @@ export function useCachedData() {
     getDiagnosticData,
     getUserConfiguration,
     getDisabledFeatures,
+    getProducts,
     getProductIcons,
     getChangelogs,
     getHostGroups,
@@ -348,6 +353,41 @@ export function useCachedData() {
   }
 
   // Product icons
+
+  function productLabel(productId: string, productName?: string): string {
+    const name = productName?.trim() || productNames.value.get(productId)
+    return name ? `${name} (${productId})` : productId
+  }
+
+  function compareProductNames(leftId: string, rightId: string): number {
+    return (
+      productNameCollator.compare(productNames.value.get(leftId) || leftId, productNames.value.get(rightId) || rightId) ||
+      leftId.localeCompare(rightId)
+    )
+  }
+
+  async function fetchProductNames(): Promise<void> {
+    if (productNamesPromise) return productNamesPromise
+    const load = async () => {
+      const perPage = 100
+      const names = new Map<string, string>()
+      for (const type of ['LocalbootProduct', 'NetbootProduct']) {
+        for (let pageNumber = 1; ; pageNumber++) {
+          const { data, total, error } = await getProducts({ type, pageNumber, perPage, sortBy: 'productId' })
+          if (error || !data?.length) break
+          for (const { productId, name } of data) {
+            if (name?.trim()) names.set(productId, name.trim())
+          }
+          if (data.length < perPage || (total !== null && pageNumber * perPage >= total)) break
+        }
+      }
+      productNames.value = names
+    }
+    productNamesPromise = load().finally(() => {
+      productNamesPromise = null
+    })
+    return productNamesPromise
+  }
 
   async function fetchProductIcons(productIds: string[]) {
     const ids = [...new Set(productIds)].filter((id) => !fetchedProductIcons.has(id) && !loadingProductIcons.has(id))
@@ -660,6 +700,9 @@ export function useCachedData() {
     fetchDisabledFeatures,
 
     // Product icons
+    productLabel,
+    compareProductNames,
+    fetchProductNames,
     productIcons: computed(() => productIconsState.data),
     fetchProductIcons,
 
