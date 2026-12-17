@@ -9,11 +9,17 @@
 """Product-related API routes for the OPSI-WebGUI addon."""
 
 import re
+from base64 import b64encode
 from functools import lru_cache
 from pathlib import Path
 from subprocess import DEVNULL, TimeoutExpired, run
 from tempfile import TemporaryDirectory
 from typing import Annotated, Any, Literal
+
+try:
+	import tomllib
+except ModuleNotFoundError:
+	import tomli as tomllib  # type: ignore[no-redef]
 
 from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 
@@ -23,7 +29,7 @@ except ImportError:  # pragma: no cover - legacy opsi fallback
 	from opsi_legacy.Object import ProductOnClient  # type: ignore
 
 from opsiconfd import contextvar_client_session
-from opsiconfd.config import config, get_configserver_id
+from opsiconfd.config import DEPOT_DIR, config, get_configserver_id
 from opsiconfd.redis import redis_client
 from opsiconfd.rest import (
 	OpsiApiException,
@@ -979,6 +985,37 @@ def save_poduct_on_client(  # pylint: disable=too-many-locals, too-many-statemen
 	return RESTResponse(http_status=http_status, data=result_data)
 
 
+def _read_depot_product_icon(product_id: str) -> dict[str, str] | None:
+	"""Read a legacy depot PNG on servers without the ProductIcon RPC."""
+	if not re.fullmatch(r"[a-z0-9][a-z0-9._-]{0,127}", product_id):
+		return None
+	try:
+		depot = Path(DEPOT_DIR).resolve()
+		product = (depot / product_id).resolve()
+		if product.parent != depot or product.name != product_id:
+			return None
+		metadata = (product / "opsi-meta-data.toml").resolve()
+		if not metadata.is_relative_to(product) or not metadata.is_file():
+			return None
+		with metadata.open("rb") as stream:
+			settings = tomllib.load(stream).get("product", {})
+		if not isinstance(settings, dict):
+			return None
+		filename = settings.get("productIconFilePath") or settings.get("product_icon_file_path")
+		if not isinstance(filename, str):
+			return None
+		icon = (product / filename.replace(chr(92), "/")).resolve()
+		if not icon.is_relative_to(product) or not icon.is_file():
+			return None
+		with icon.open("rb") as stream:
+			data = stream.read(1024 * 1024 + 1)
+		if len(data) > 1024 * 1024 or not data.startswith(bytes.fromhex("89504e470d0a1a0a")):
+			return None
+		return {"productId": product_id, "productVersion": "", "packageVersion": "", "data": b64encode(data).decode("ascii")}
+	except (OSError, RuntimeError, ValueError):
+		return None
+
+
 @api_router.post("/api/opsidata/producticons")
 @rest_api
 def product_icons_for_products(
@@ -998,7 +1035,12 @@ def product_icons_for_products(
 		if not product_ids:
 			return RESTResponse(data=[])
 
-	icons = backend.productIcon_getObjects(
+	get_icons = getattr(backend, "productIcon_getObjects", None)
+	if get_icons is None:
+		icons_from_depot = [icon for product_id in dict.fromkeys(product_ids) if (icon := _read_depot_product_icon(product_id))]
+		return RESTResponse(data=icons_from_depot)
+
+	icons = get_icons(
 		attributes=["productId", "productVersion", "packageVersion", "data"],
 		productId=product_ids,
 		variant="default",
