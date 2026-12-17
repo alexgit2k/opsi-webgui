@@ -430,6 +430,13 @@ export function useApiHelpers() {
     })
   }
 
+  async function removeProductPackage(productId: string, depotId: string) {
+    await $customFetch('/opsidata/products/package' + buildQueryString({ product_id: productId, depot_id: depotId }), {
+      method: 'DELETE',
+      retry: 0,
+    })
+  }
+
   const getInstallationStatuses = () => apiGet<string[]>('/opsidata/products/installation-status')
 
   const getActionResults = () => apiGet<string[]>('/opsidata/products/action-result')
@@ -759,6 +766,7 @@ export function useApiHelpers() {
     getProducts,
     getServersProducts,
     importProductPackage,
+    removeProductPackage,
     setClientProductActions,
     getProductIcons,
     getInstallationStatuses,

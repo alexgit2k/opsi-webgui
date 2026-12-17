@@ -42,6 +42,37 @@ depot_versions = {
 }
 
 
+@pytest.mark.parametrize(
+	("permitted", "on_depot", "installed", "status_code"),
+	[(False, True, False, 403), (True, False, False, 404), (True, True, True, 409), (True, True, False, 204)],
+)
+def test_remove_product_package(monkeypatch, permitted, on_depot, installed, status_code):
+	on_depot_lookup = Mock(return_value=["testpaket"] if on_depot else [])
+	uninstall = Mock()
+	installed_lookup = Mock(return_value=installed)
+	monkeypatch.setattr(products_api, "can_import_product_packages", lambda: permitted)
+	monkeypatch.setattr(products_api, "get_username", lambda: "admin")
+	monkeypatch.setattr(products_api, "get_depots", lambda _: ["depot.test"])
+	monkeypatch.setattr(products_api, "get_configserver_id", lambda: "depot.test")
+	monkeypatch.setattr(products_api, "has_installed_clients", installed_lookup)
+	monkeypatch.setattr(
+		products_api,
+		"backend",
+		SimpleNamespace(productOnDepot_getIdents=on_depot_lookup, depot_uninstallPackage=uninstall),
+	)
+	app = FastAPI()
+	app.include_router(products_api.api_router)
+	with TestClient(app) as client:
+		response = client.delete("/api/opsidata/products/package", params={"product_id": "testpaket", "depot_id": "depot.test"})
+	assert response.status_code == status_code
+	if status_code in (204, 409):
+		installed_lookup.assert_called_once_with("testpaket")
+	if status_code == 204:
+		uninstall.assert_called_once_with("testpaket", force=False)
+	else:
+		uninstall.assert_not_called()
+
+
 def test_product_icons_backend_route(monkeypatch: pytest.MonkeyPatch) -> None:
 	icon = Mock()
 	icon.serialize.return_value = {"productId": "allowed", "productVersion": "1", "packageVersion": "2", "data": b"png"}

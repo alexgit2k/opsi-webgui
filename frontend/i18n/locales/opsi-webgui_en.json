@@ -568,6 +568,15 @@
       "success": "Package installed on {depot}.",
       "invalidFile": "Select a non-empty .opsi file."
     },
+    "packageRemove": {
+      "title": "Remove package from depot",
+      "installedOnClient": "This product is still installed on at least one client. Uninstall it from those clients first.",
+      "depot": "Target depot",
+      "selectDepot": "Select a depot",
+      "confirm": "Remove {product} from depot {depot}?",
+      "remove": "Remove package",
+      "success": "Package removed from {depot}."
+    },
     "advancedFilters": {
       "hasFailedActionResult": "Has failed action result",
       "scopeHelp": "Advanced filters always apply on top of the selected depots. If clients are selected, they look at those clients only; otherwise at every client of the selected depots.",
