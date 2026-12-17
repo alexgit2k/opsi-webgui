@@ -30,6 +30,7 @@
       <slot name="tabs" />
     </template>
     <template #actions>
+      <slot name="product-import" :refresh="fetchProducts" />
       <CoreAppTooltip v-if="isProductGroupAccessRestricted" :text="$t('opsiConfig.serverFeatures.productGroupAccess.disabled')">
         <CoreAppBadge color="warning" variant="subtle" size="xs" class="cursor-help" data-testid="products-restricted-badge">
           {{ $t('auth.restricted') }}

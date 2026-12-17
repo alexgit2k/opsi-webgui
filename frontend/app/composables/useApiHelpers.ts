@@ -223,6 +223,7 @@ export function useApiHelpers() {
       user: string
       configuration: {
         read_only: boolean
+        product_package_import?: boolean
         server_write_access: boolean
         terminal_forbidden: boolean
         depot_access: boolean
@@ -418,6 +419,15 @@ export function useApiHelpers() {
       return { data: null, error: new Error('Invalid product icons response'), total: null }
     }
     return { data: response.data, error: null, total: null }
+  }
+
+  async function importProductPackage(depotId: string, file: File) {
+    await $customFetch('/opsidata/products/import' + buildQueryString({ depot_id: depotId, filename: file.name }), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/octet-stream' },
+      body: file,
+      retry: 0,
+    })
   }
 
   const getInstallationStatuses = () => apiGet<string[]>('/opsidata/products/installation-status')
@@ -748,6 +758,7 @@ export function useApiHelpers() {
     // Products
     getProducts,
     getServersProducts,
+    importProductPackage,
     setClientProductActions,
     getProductIcons,
     getInstallationStatuses,

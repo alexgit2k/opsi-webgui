@@ -572,6 +572,18 @@
     "support": "Quick access to support resources and release notes"
   },
   "products": {
+    "packageImport": {
+      "title": "Import package",
+      "file": "OPSI package (.opsi)",
+      "depot": "Target depot",
+      "selectDepot": "Select a depot",
+      "loadingDepots": "Loading depots...",
+      "noDepots": "No depots available.",
+      "install": "Upload and install package",
+      "installing": "Uploading and installing...",
+      "success": "Package installed on {depot}.",
+      "invalidFile": "Select a non-empty .opsi file."
+    },
     "advancedFilters": {
       "hasFailedActionResult": "Has failed action result",
       "scopeHelp": "Advanced filters also apply to the selected depots.\nIf clients are selected, filters apply only to those clients; otherwise, they apply to all clients in the selected depots.",

@@ -8,17 +8,23 @@
 
 """Product-related API routes for the OPSI-WebGUI addon."""
 
+import re
 from functools import lru_cache
+from pathlib import Path
+from subprocess import DEVNULL, TimeoutExpired, run
+from tempfile import TemporaryDirectory
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Body, Depends, Request, status
+from fastapi import APIRouter, Body, Depends, HTTPException, Request, Response, status
 
 try:
 	from opsi.opsi.service.model.object import ProductOnClient
 except ImportError:  # pragma: no cover - legacy opsi fallback
 	from opsi_legacy.Object import ProductOnClient  # type: ignore
 
-from opsiconfd.config import get_configserver_id
+from opsiconfd import contextvar_client_session
+from opsiconfd.config import config, get_configserver_id
+from opsiconfd.redis import redis_client
 from opsiconfd.rest import (
 	OpsiApiException,
 	RESTErrorResponse,
@@ -33,6 +39,7 @@ from sqlalchemy import alias, and_, case, column, literal, or_, select, text  # 
 from sqlalchemy.dialects.mysql import insert  # type: ignore[import]
 from sqlalchemy.exc import IntegrityError  # type: ignore[import]
 from sqlalchemy.sql.expression import table  # type: ignore[import]
+from starlette.concurrency import run_in_threadpool
 
 from ..const import MAX_IDS_PER_REQUEST
 from ..logger import get_logger
@@ -50,6 +57,7 @@ from ..utils import (
 	get_objects_of_group,
 	get_sub_groups,
 	get_username,
+	is_opsiserver_write_permitted,
 	merge_dicts,
 	mysql,
 	parse_client_list,
@@ -59,6 +67,7 @@ from ..utils import (
 	parse_selected_list,
 	product_group_access_configured,
 	read_only_check,
+	read_only_user,
 	unicode_value,
 	user_register,
 )
@@ -70,6 +79,78 @@ from .utils_groups import (  # pylint: disable=import-error
 
 logger = get_logger()
 api_router = APIRouter()
+
+
+def can_import_product_packages() -> bool:
+	session = contextvar_client_session.get()
+	if not session or not session.is_admin or session.host_type:
+		return False
+	username = get_username()
+	return not read_only_user(username) and (
+		not user_register() or (is_opsiserver_write_permitted(username) and not product_group_access_configured(username))
+	)
+
+
+def check_import_depot(depot_id: str) -> None:
+	if not can_import_product_packages():
+		raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Package installation requires server write access.")
+	if depot_id not in get_depots(get_username()):
+		raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Depot unavailable.")
+
+
+def install_product_package(package: Path, depot_id: str) -> None:
+	check_import_depot(depot_id)
+	try:
+		if depot_id == get_configserver_id():
+			backend.depot_installPackage(str(package))
+		else:
+			with redis_client() as redis:
+				lock = redis.lock(f"{config.redis_key('webgui')}:package-import:{depot_id}", timeout=3660)
+				if not lock.acquire(blocking=False):
+					raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="A package import is already running on this depot.")
+				try:
+					run(
+						["opsi-package-manager", "--depots", depot_id, "--overwrite", "--no-delta", "--install", str(package)],
+						stdin=DEVNULL,
+						check=True,
+						timeout=3600,
+					)
+				finally:
+					lock.release()
+	except HTTPException:
+		raise
+	except TimeoutExpired as err:
+		logger.error("Package installation on %s timed out", depot_id)
+		raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail="Installation timed out. Check the target depot.") from err
+	except Exception as err:
+		logger.error("Package installation on %s failed: %s", depot_id, err)
+		raise HTTPException(
+			status_code=status.HTTP_502_BAD_GATEWAY,
+			detail="Package installation failed. See the opsiconfd log on the target depot for details.",
+		) from err
+	finally:
+		depot_get_product_version.cache_clear()
+		get_product_type.cache_clear()
+		get_product_properties.cache_clear()
+
+
+@api_router.post("/api/opsidata/products/import", status_code=status.HTTP_204_NO_CONTENT)
+async def import_product_package(request: Request, depot_id: str, filename: str) -> Response:
+	await run_in_threadpool(check_import_depot, depot_id)
+	if request.headers.get("content-type") != "application/octet-stream":
+		raise HTTPException(status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, detail="Expected an OPSI package upload.")
+	if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._+~\-]{0,244}\.opsi", filename, flags=re.IGNORECASE):
+		raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid .opsi filename.")
+
+	with TemporaryDirectory(prefix="opsi-webgui-import-") as directory:
+		package = Path(directory) / filename
+		with package.open("wb") as stream:
+			async for chunk in request.stream():
+				await run_in_threadpool(stream.write, chunk)
+			if not stream.tell():
+				raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="The package is empty.")
+		await run_in_threadpool(install_product_package, package, depot_id)
+	return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @lru_cache(maxsize=1000)

@@ -572,6 +572,18 @@
     "support": "Accès rapide aux ressources d'assistance et aux notes de version"
   },
   "products": {
+    "packageImport": {
+      "title": "Importer un paquet",
+      "file": "Paquet OPSI (.opsi)",
+      "depot": "Dépôt cible",
+      "selectDepot": "Sélectionner un dépôt",
+      "loadingDepots": "Chargement des dépôts...",
+      "noDepots": "Aucun dépôt disponible.",
+      "install": "Téléverser et installer le paquet",
+      "installing": "Téléversement et installation...",
+      "success": "Paquet installé sur {depot}.",
+      "invalidFile": "Sélectionnez un fichier .opsi non vide."
+    },
     "advancedFilters": {
       "hasFailedActionResult": "Avec résultat d'action en échec",
       "scopeHelp": "Les filtres avancés s'appliquent également aux dépôts sélectionnés.\nSi des clients sont sélectionnés, les filtres ne s'appliquent qu'à ceux-ci ; sinon, ils s'appliquent à tous les clients des dépôts sélectionnés.",

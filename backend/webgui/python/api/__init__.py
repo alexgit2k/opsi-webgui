@@ -35,6 +35,8 @@ from ..utils import (
 	user_register,
 )
 
+from .products import can_import_product_packages
+
 logger = get_logger()
 api_router = APIRouter()
 
@@ -103,6 +105,7 @@ def user_configuration() -> JSONResponse:
 				"user": username,
 				"configuration": {
 					"read_only": read_only_user(username),
+					"product_package_import": can_import_product_packages(),
 					"server_write_access": is_opsiserver_write_permitted(username),
 					"terminal_forbidden": is_configserver_terminal_forbidden(username),
 					"depot_access": depot_access_configured(username),
@@ -121,6 +124,7 @@ def user_configuration() -> JSONResponse:
 			"user": username,
 			"configuration": {
 				"read_only": read_only_user(username),
+				"product_package_import": can_import_product_packages(),
 				"server_write_access": True,
 				"terminal_forbidden": False,
 				"depot_access": False,

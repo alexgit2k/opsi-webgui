@@ -572,6 +572,18 @@
     "support": "Schnellzugriff auf Support-Ressourcen und Versionshinweise"
   },
   "products": {
+    "packageImport": {
+      "title": "Paket importieren",
+      "file": "OPSI-Paket (.opsi)",
+      "depot": "Zieldepot",
+      "selectDepot": "Depot auswählen",
+      "loadingDepots": "Lade Depots ...",
+      "noDepots": "Keine Depots verfügbar.",
+      "install": "Paket hochladen und installieren",
+      "installing": "Upload und Installation laufen ...",
+      "success": "Paket auf {depot} installiert.",
+      "invalidFile": "Wähle eine .opsi-Datei mit Inhalt aus."
+    },
     "advancedFilters": {
       "hasFailedActionResult": "Mit fehlgeschlagenem Aktionsergebnis",
       "scopeHelp": "Erweiterte Filter gelten zusätzlich zu den ausgewählten Depots.\nSind Clients ausgewählt, gelten die Filter nur für diese; sonst für alle Clients der ausgewählten Depots.",
