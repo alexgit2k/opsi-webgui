@@ -311,6 +311,7 @@
           @update:tab="panelTab = $event"
         />
         <ClientsLogsView v-if="panelType === 'logs'" :client-id="panelClient.clientId" />
+        <CoreSoftwareAssignments v-if="panelType === 'assignments'" :key="panelClient.clientId" :client="panelClient.clientId" :read-only="isReadOnly" />
         <ClientsInventoryPanel
           v-if="panelType === 'inventory'"
           :client-id="panelClient.clientId"
@@ -361,8 +362,9 @@
   const clients = ref<OpsiClient[]>([])
   const rowOffset = ref(0)
   const totalItems = ref(0)
-  type ClientPanelType = 'config' | 'logs' | 'clone' | 'inventory'
-  type DefaultClientPanelView = ClientPanelType | 'products'
+  type ClientPanelType = 'config' | 'logs' | 'clone' | 'inventory' | 'assignments'
+  type ClientPanelView = ClientPanelType | 'products'
+  type DefaultClientPanelView = Exclude<ClientPanelView, 'assignments'>
 
   const panelClient = ref<OpsiClient | null>(null)
   const panelType = ref<ClientPanelType | 'products' | 'add' | null>(null)
@@ -390,13 +392,15 @@
     return `${servers.length} ${String($t('servers.title'))} – ${String($t('products.title'))}`
   })
   const clientPanelTitle = computed(() =>
-    panelType.value === 'clone' ? String($t('clients.clone.title')) : String($t(`${panelType.value}.title`)),
+    panelType.value === 'clone' ? String($t('clients.clone.title')) :
+      panelType.value === 'assignments' ? String($t('softwareAssignments.title')) : String($t(`${panelType.value}.title`)),
   )
-  const clientPanelViews = computed<Array<{ label: string; value: DefaultClientPanelView; icon: string }>>(() => [
+  const clientPanelViews = computed<Array<{ label: string; value: ClientPanelView; icon: string }>>(() => [
     ...(!isReadOnly.value ? [{ label: String($t('products.title')), value: 'products' as const, icon: icons.product }] : []),
     { label: String($t('config.title')), value: 'config', icon: icons.config },
     { label: String($t('logs.title')), value: 'logs', icon: icons.log },
     { label: String($t('inventory.title')), value: 'inventory', icon: icons.inventory },
+    { label: String($t('softwareAssignments.title')), value: 'assignments', icon: icons.product },
     ...(isReadOnly.value || !canCreateClients.value
       ? []
       : [{ label: String($t('clients.clone.title')), value: 'clone' as const, icon: icons.clone }]),
@@ -407,7 +411,9 @@
     const [clientId] = selectionStore.selectedClients
     return clientId ? (clients.value.find((client) => client.clientId === clientId) ?? null) : null
   })
-  const clientPanelViewOptions = computed(() => clientPanelViews.value.map(({ label, value }) => ({ label, value: String(value) })))
+  const clientPanelViewOptions = computed(() =>
+    clientPanelViews.value.filter(({ value }) => value !== 'assignments').map(({ label, value }) => ({ label, value: String(value) })),
+  )
   const reachableStatus = ref<Record<string, boolean | undefined>>({})
   // Clients whose state came from a live host_connected/host_disconnected event
   const reachableLiveIds = ref<Set<string>>(new Set())
@@ -633,7 +639,7 @@
     checkUnsavedAndDo(() => doOpenPanel(client, type))
   }
 
-  function openClientPanelView(client: OpsiClient, type: DefaultClientPanelView) {
+  function openClientPanelView(client: OpsiClient, type: ClientPanelView) {
     if (type === 'products') {
       checkUnsavedAndDo(() => openProductsPanelForClient(client, productsSortColumn.value ?? 'productId', panelProductType.value))
       return
@@ -642,10 +648,11 @@
   }
 
   function isIndependentClientPanel(type: unknown): type is ClientPanelType {
-    return type === 'config' || type === 'logs' || type === 'inventory' || type === 'clone'
+    return type === 'config' || type === 'logs' || type === 'inventory' || type === 'clone' || type === 'assignments'
   }
 
-  function normalizeConfigTab(tab: unknown): 'parameters' | 'attributes' {
+  function normalizeConfigTab(tab: unknown): 'parameters' | 'attributes' | 'software' {
+    if (tab === 'software') return 'software'
     return tab === 'parameters' || tab === 'parameter' ? 'parameters' : 'attributes'
   }
 

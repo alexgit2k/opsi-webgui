@@ -653,6 +653,11 @@
                     class="w-4 h-4 text-(--color-text-muted) shrink-0"
                   />
                   <span class="flex-1 truncate text-(--color-text)">{{ memberLabel(member) }}</span>
+                  <span v-if="assignmentStatuses[member]" class="shrink-0 rounded px-1.5 py-0.5 text-xs"
+                    :class="Object.keys(assignmentStatuses[member].errors).length ? 'text-red-600' : 'text-(--color-text-muted)'"
+                    :title="assignmentStatusText(member, true)">
+                    {{ assignmentStatusText(member) }}
+                  </span>
                   <CoreAppButton
                     v-if="selectedGroup && !selectedGroup.isSpecial"
                     :icon="icons.delete"
@@ -685,6 +690,17 @@
                 </CoreAppButton>
               </div>
             </div>
+            <section v-if="activeGroupType === 'clients' && selectedGroup && !selectedGroup.isSpecial" class="my-2 space-y-2">
+              <h2 class="m-0 border-y border-(--color-border) bg-(--color-background) pt-2 pb-1.5 text-xs font-heading uppercase tracking-wide text-(--color-text)">
+                {{ $t('softwareAssignments.productsAndGroups') }}
+              </h2>
+              <CoreSoftwareAssignments
+                :key="selectedGroup.id"
+                :group="selectedGroup.id"
+                :read-only="isReadOnly"
+                @keydown.stop
+              />
+            </section>
           </div>
         </div>
       </div>
@@ -1155,6 +1171,55 @@
       loadingSelectedGroupMembers.value = false
     }
   }
+
+  type AssignmentStatus = { checkedAt: string | null; pending: boolean; errors: Record<string, string> }
+  const assignmentStatuses = ref<Record<string, AssignmentStatus>>({})
+  const assignmentGroup = computed(() => activeGroupType.value === 'clients' && !selectedGroup.value?.isSpecial ? selectedGroup.value?.id : undefined)
+  const { $customFetch: fetchAssignmentStatus } = useNuxtApp() as unknown as { $customFetch: typeof $fetch }
+
+  watch(assignmentGroup, (group, _previous, onCleanup) => {
+    assignmentStatuses.value = {}
+    if (!group) return
+    const statusPath = `/opsidata/software-assignments/groups/${encodeURIComponent(group)}/status`
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout> | undefined
+    onCleanup(() => {
+      controller.abort()
+      clearTimeout(timer)
+    })
+    async function refresh() {
+      try {
+        const statuses = await fetchAssignmentStatus<Record<string, AssignmentStatus>>(
+          statusPath, { signal: controller.signal },
+        )
+        if (controller.signal.aborted) return
+        assignmentStatuses.value = statuses
+        timer = setTimeout(refresh, 5000)
+      } catch {
+        if (!controller.signal.aborted) assignmentStatuses.value = {}
+      }
+    }
+    void refresh()
+  })
+
+  function assignmentStatusText(member: string, details = false): string {
+    const status = assignmentStatuses.value[member]
+    if (!status) return ''
+    const failed = Object.entries(status.errors)
+    const message = failed.length
+      ? $t(status.pending ? 'softwareAssignments.statusRetry' : 'softwareAssignments.statusFailed')
+      : status.pending ? $t('softwareAssignments.pending')
+        : status.checkedAt ? $t('softwareAssignments.statusDone') : $t('softwareAssignments.statusNever')
+    if (!details) return message
+    return [message, status.checkedAt ? new Date(status.checkedAt).toLocaleString() : '',
+      ...failed.map(([product, reason]) => `${product} · ${reason}`)].filter(Boolean).join('\n')
+  }
+
+  watch([currentTreeGroups, () => route.query.clientGroup], ([groups, id]) => {
+    if (activeGroupType.value !== 'clients' || typeof id !== 'string' || selectedGroup.value?.id === id) return
+    const group = findGroupById(groups, id)
+    if (group) void selectGroup(group)
+  })
 
   function closeMobileGroupPanel() {
     if (isAddingMembers.value) {
