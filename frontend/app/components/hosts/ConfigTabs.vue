@@ -100,6 +100,10 @@
       </CoreAppCard>
     </div>
 
+    <div v-if="activeTab === 'software' && hostType === 'client' && hostId" class="min-h-0 flex-1 overflow-y-auto p-2">
+      <CoreSoftwareAssignments :key="hostId" :client="hostId" read-only effective />
+    </div>
+
     <div v-show="activeTab === 'attributes'" :class="['flex flex-col min-h-0 flex-1 overflow-hidden bg-(--color-surface)']">
       <div v-if="loadingAttrs" class="py-8 flex justify-center">
         <CoreAppLoadingSpinner size="md" />
@@ -444,6 +448,7 @@
       label: !props.hostId && props.hostType === 'server' ? String($t('config.paramsDefault')) : String($t('config.params')),
       value: 'parameters',
     },
+    ...(props.hostType === 'client' && props.hostId ? [{ label: String($t('softwareAssignments.software')), value: 'software' }] : []),
   ])
   const loadingParams = ref(false)
   const savingParams = ref(false)

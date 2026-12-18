@@ -38,6 +38,8 @@ from .api.hosts import api_router as host_router
 from .api.inventory import api_router as inventory_router
 from .api.products import api_router as product_router
 from .api.server import api_router as server_router
+from .api.software_assignments import api_router as assignment_router
+from .assignment_service import start_worker, stop_worker
 from .auth import Authentication
 from .config import Config
 from .const import ADDON_ID, ADDON_NAME, ADDON_VERSION
@@ -119,6 +121,11 @@ class Webgui(Addon, metaclass=Singleton):
 		app.include_router(depot_router, prefix=self.router_prefix)
 		app.include_router(config_router, prefix=self.router_prefix)
 		app.include_router(server_router, prefix=self.router_prefix)
+		app.include_router(assignment_router, prefix=self.router_prefix)
+		try:
+			start_worker()
+		except Exception:
+			logger.exception("Could not initialize software assignment storage and event processing")
 
 		app.mount(
 			path=f"{self.router_prefix}/app",
@@ -133,6 +140,7 @@ class Webgui(Addon, metaclass=Singleton):
 
 	def on_unload(self, app: FastAPI) -> None:  # pylint: disable=no-self-use
 		"""Called before unloading the addon"""
+		stop_worker()
 		remove_route_path(app, self.router_prefix)
 
 	async def handle_request(self, connection: HTTPConnection, receive: Receive, send: Send) -> bool:  # pylint: disable=no-self-use,unused-argument
