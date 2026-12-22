@@ -603,6 +603,7 @@
     "support": "Accès rapide aux ressources d'assistance et aux notes de version"
   },
   "products": {
+    "assignment": "Affectation",
     "packageImport": {
       "title": "Importer un paquet",
       "file": "Paquet OPSI (.opsi)",

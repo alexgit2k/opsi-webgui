@@ -443,6 +443,7 @@
         <ProductsConfigTabs
           ref="configTabsComponentRef"
           :product-id="configProduct.productId"
+          :product-type="props.productType"
           :panel-mode="true"
           :search="propertiesSearch"
           class="flex-1"

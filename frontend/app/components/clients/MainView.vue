@@ -1188,6 +1188,20 @@
     }
     const clientId = route.query.client as string | undefined
     const pType = route.query.panelType
+    if (clientId && route.query.view === 'panel' && pType === 'products') {
+      const requestId = ++panelLinkRequestId
+      panelType.value = 'products'
+      panelLinkLoading.value = true
+      selectionStore.setClients([], 'table')
+      const result = await getClients({ filterQuery: JSON.stringify({ id: [clientId] }), pageNumber: 1, perPage: 1 })
+      if (requestId !== panelLinkRequestId) return
+      panelLinkLoading.value = false
+      const client = result.data?.find((entry) => entry.clientId === clientId)
+      if (client) selectionStore.setClients([client.clientId], 'table')
+      else panelLinkError.value = result.error?.message || String($t('common.noData'))
+      return
+    }
+
     if (clientId && route.query.view === 'panel') {
       const c = clients.value.find((cl) => cl.clientId === clientId)
       if (c) {

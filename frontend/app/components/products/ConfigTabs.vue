@@ -43,15 +43,23 @@
     <div v-show="activeTab === 'dependencies'" class="flex flex-col overflow-hidden min-h-0 flex-1 bg-(--color-surface)">
       <ProductsDependenciesForm :dependencies="dependencies" :loading="loadingDeps" :external-filter="filterQuery" />
     </div>
+
+    <ProductsClientAssignments
+      v-if="activeTab === 'assignments' && productId && productType"
+      :product-id="productId"
+      :product-type="productType"
+      :filter-query="filterQuery"
+    />
   </div>
 </template>
 
 <script setup lang="ts">
   import { useSelectionStore } from '~/stores/selectionStore'
-  import type { ProductDependency, ProductProperty, EditableProductProperty, EditablePropertyValue, ProductConfigTabsRef } from '~/types'
+  import type { ProductDependency, ProductProperty, EditableProductProperty, EditablePropertyValue, ProductConfigTabsRef, ProductType } from '~/types'
 
   interface Props {
     productId: string | null
+    productType?: ProductType
     tab?: string
     panelMode?: boolean
     search?: string
@@ -109,6 +117,7 @@
       label: `${$t('products.dependencies')}${dependencies.value.length > 0 ? ` (${dependencies.value.length})` : ''}`,
       value: 'dependencies',
     },
+    ...(props.productType ? [{ label: $t('products.assignment'), value: 'assignments' }] : []),
   ])
 
   const changedProperties = computed(() => {

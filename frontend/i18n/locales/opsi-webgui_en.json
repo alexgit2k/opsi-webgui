@@ -603,6 +603,7 @@
     "support": "Quick access to support resources and release notes"
   },
   "products": {
+    "assignment": "Assignment",
     "packageImport": {
       "title": "Import package",
       "file": "OPSI package (.opsi)",

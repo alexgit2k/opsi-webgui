@@ -603,6 +603,7 @@
     "support": "Schnellzugriff auf Support-Ressourcen und Versionshinweise"
   },
   "products": {
+    "assignment": "Zuordnung",
     "packageImport": {
       "title": "Paket importieren",
       "file": "OPSI-Paket (.opsi)",

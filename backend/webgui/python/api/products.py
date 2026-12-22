@@ -53,6 +53,7 @@ from ..utils import (
 	backend,
 	bool_value,
 	check_batch_combination,
+	depot_access_configured,
 	expand_allowed_groups,
 	filter_depot_access,
 	get_all_children_groupids,
@@ -63,6 +64,7 @@ from ..utils import (
 	get_objects_of_group,
 	get_sub_groups,
 	get_username,
+	host_group_access_configured,
 	is_opsiserver_write_permitted,
 	merge_dicts,
 	mysql,
@@ -1495,6 +1497,46 @@ class ProductDependenciesResponse(BaseModel):  # pylint: disable=too-few-public-
 	status: int
 	error: dict
 	data: list[Dependency]
+
+
+class ProductClientAssignment(BaseModel):
+	clientId: str
+	installationStatus: str
+	actionResult: str
+
+
+@api_router.get("/api/opsidata/products/{productId}/assignments", response_model=list[ProductClientAssignment])
+@rest_api
+def product_client_assignments(productId: str, type: Literal["LocalbootProduct", "NetbootProduct"]) -> RESTResponse:
+	"""List the visible ProductOnClient records for the selected product."""
+	username = get_username()
+	filters: dict[str, Any] = {"productId": productId, "productType": type}
+	restricted = user_register()
+	if restricted and product_group_access_configured(username):
+		if productId not in (get_allowed_group_objects(username, "ProductGroup") or []):
+			return RESTResponse(data=[])
+	if restricted and host_group_access_configured(username):
+		allowed_clients = get_allowed_group_objects(username, "HostGroup")
+		if not allowed_clients:
+			return RESTResponse(data=[])
+		filters["clientId"] = allowed_clients
+
+	records = backend.productOnClient_getObjects(attributes=["clientId", "installationStatus", "actionResult"], **filters)
+	if restricted and depot_access_configured(username):
+		allowed_depots = set(get_depots(username))
+		depots = get_depots_of_clients(list({record.clientId for record in records}))
+		records = [record for record in records if depots.get(record.clientId) in allowed_depots]
+
+	return RESTResponse(
+		data=[
+			{
+				"clientId": record.clientId,
+				"installationStatus": record.installationStatus or "not_installed",
+				"actionResult": record.actionResult or "none",
+			}
+			for record in sorted(records, key=lambda record: record.clientId)
+		]
+	)
 
 
 @api_router.get(
